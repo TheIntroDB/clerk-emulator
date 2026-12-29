@@ -1,0 +1,37 @@
+{
+  "users": [
+    {
+      "clerk_id": "user_theintrodb_mod",
+      "email_addresses": ["mod@theintrodb.local"],
+      "first_name": "Mod",
+      "last_name": "TheIntroDB",
+      "password": "theintrodb-mod",
+      "public_metadata": { "mod": true }
+    },
+    {
+      "clerk_id": "user_theintrodb_user1",
+      "email_addresses": ["user1@theintrodb.local"],
+      "first_name": "User",
+      "last_name": "One",
+      "password": "theintrodb-user1",
+      "public_metadata": {}
+    },
+    {
+      "clerk_id": "user_theintrodb_user2",
+      "email_addresses": ["user2@theintrodb.local"],
+      "first_name": "User",
+      "last_name": "Two",
+      "password": "theintrodb-user2",
+      "public_metadata": {}
+    },
+    {
+      "clerk_id": "user_theintrodb_locked",
+      "email_addresses": ["locked@theintrodb.local"],
+      "first_name": "Locked",
+      "last_name": "User",
+      "password": "theintrodb-locked",
+      "locked": true,
+      "public_metadata": {}
+    }
+  ]
+}
