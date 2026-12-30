@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { serve } from "@hono/node-server";
 import { createServer, filePersistence } from "./framework/index.js";
-import { DEFAULT_PUBLISHABLE_KEY, clerkPlugin, seedFromConfig, setEmulatorConfig, type ClerkSeedConfig } from "./index.js";
+import { DEFAULT_PUBLISHABLE_KEY, clerkPlugin, readPreset, seedFromConfig, setEmulatorConfig, type ClerkSeedConfig } from "./index.js";
 
 const port = Number(process.env.PORT ?? 4000);
 const host = process.env.HOST ?? "0.0.0.0";
@@ -18,6 +18,29 @@ const persistPath = persistArgIdx !== -1 ? process.argv[persistArgIdx + 1] : pro
 // of the default fixtures (users with fixed ids, metadata, orgs, webhooks).
 const seedArgIdx = process.argv.indexOf("--seed");
 const seedPath = seedArgIdx !== -1 ? process.argv[seedArgIdx + 1] : process.env.CLERK_SEED;
+
+// --preset <name> (or CLERK_PRESET=<name>): seed from presets/<name>.json, a
+// seed file committed to this repo (presets/theintrodb.json ships with it).
+// Same config shape as --seed, just resolved by name.
+const presetArgIdx = process.argv.indexOf("--preset");
+const presetName = presetArgIdx !== -1 ? process.argv[presetArgIdx + 1] : process.env.CLERK_PRESET;
+
+function fail(message: string): never {
+  process.stderr.write(`clerk-emulator: ${message}\n`);
+  process.exit(1);
+}
+
+if (presetArgIdx !== -1 && !presetName) fail("--preset needs a name, e.g. --preset theintrodb");
+if (presetName && seedPath) fail("use either --preset or --seed, not both");
+
+let preset: { path: string; config: ClerkSeedConfig } | null = null;
+if (presetName) {
+  try {
+    preset = readPreset(presetName);
+  } catch (error) {
+    fail((error as Error).message);
+  }
+}
 
 // The publishable key your app is configured with. Clerk derives its cookie
 // names from it, so cookies the emulator sets only match when this does.
@@ -54,7 +77,9 @@ if (persistence) {
 }
 
 if (!restored) {
-  if (seedPath) {
+  if (preset) {
+    seedFromConfig(store, baseUrl, preset.config, webhooks);
+  } else if (seedPath) {
     const config = JSON.parse(await readFile(seedPath, "utf8")) as ClerkSeedConfig;
     seedFromConfig(store, baseUrl, config, webhooks);
   } else {
@@ -115,6 +140,7 @@ serve({ fetch: app.fetch, port, hostname: host }, () => {
       `  Secret key:   ${secretKey}`,
       `  Machine key:  ${machineKey}`,
       `  Publishable:  ${publishableKey}`,
+      ...(preset ? [`  Preset:       ${presetName} (${preset.path})`] : []),
       ...(seedPath ? [`  Seeded from:  ${seedPath}`] : []),
       ...(persistPath ? [`  Persisting:   ${persistPath}`] : []),
       ...(webhookUrl ? [`  Webhooks to:  ${webhookUrl}`] : []),

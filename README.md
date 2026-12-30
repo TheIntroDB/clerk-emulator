@@ -29,7 +29,7 @@ npx clerk-emulator
 # Secret key:   sk_test_emulate
 ```
 
-Configure via env: `PORT`, `HOST`, `CLERK_SECRET_KEY`, `CLERK_MACHINE_KEY`, `CLERK_PUBLISHABLE_KEY`. Add `--persist <file>` (or `CLERK_PERSIST`) to keep state across restarts, and `--seed <file>` (or `CLERK_SEED`) to seed from a JSON [`ClerkSeedConfig`](./src/index.ts) instead of the default fixtures:
+Configure via env: `PORT`, `HOST`, `CLERK_SECRET_KEY`, `CLERK_MACHINE_KEY`, `CLERK_PUBLISHABLE_KEY`. Add `--persist <file>` (or `CLERK_PERSIST`) to keep state across restarts, and `--seed <file>` (or `CLERK_SEED`) to seed from a JSON [`ClerkSeedConfig`](./src/index.ts) instead of the default fixtures, and `--preset <name>` (or `CLERK_PRESET`) to seed from a reviewed preset committed under [`presets/`](./presets) — see [Presets](./docs/presets.md):
 
 ```json
 {
@@ -114,6 +114,30 @@ async rewrites() {
 ### Clients and sessions
 
 Each browser or app install gets its own client, as with real Clerk, so two browsers can be signed in as different users. The emulator identifies a client the way Clerk does: by the dev browser token clerk-js sends (`__clerk_db_jwt`), the `__client` cookie it sets on its own responses, or, for native apps, the `Authorization` header. Behind a same-origin proxy it also sets `__client_uat` and, for a development key, `__clerk_db_jwt`, so the backend SDKs see a consistent signed-in state.
+
+### TheIntroDB preset
+
+[`presets/theintrodb.json`](./presets/theintrodb.json) seeds the accounts
+[`theintrodb-web`](https://github.com/TheIntroDB/theintrodb-web) expects during local
+development:
+
+| Sign in as | Password | Clerk id | `publicMetadata` |
+|---|---|---|---|
+| `mod@theintrodb.local` | `theintrodb-mod` | `user_theintrodb_mod` | `{ "mod": true }` |
+| `user1@theintrodb.local` | `theintrodb-user1` | `user_theintrodb_user1` | — |
+| `user2@theintrodb.local` | `theintrodb-user2` | `user_theintrodb_user2` | — |
+| `locked@theintrodb.local` | `theintrodb-locked` | `user_theintrodb_locked` | — (Clerk `locked: true`) |
+
+```bash
+npm run build && node dist/cli.js --preset theintrodb
+# or, once installed: npx clerk-emulator --preset theintrodb
+```
+
+The web renders its mod UI only when `publicMetadata.mod === true`, and the API
+authorises by user id (`MOD_USER_IDS` / `ADMIN_USER_IDS`, set to the ids above), which is
+why the preset fixes them. Two plain users are seeded because auto-verify needs a
+consensus of distinct submitters. Full setup — the web's `.env.local`, the Vite proxy and
+how to add metadata to an existing user — is in [Presets](./docs/presets.md).
 
 ## What's supported
 

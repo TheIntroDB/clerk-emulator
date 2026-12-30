@@ -24,6 +24,8 @@ import { getClerkStore } from "./store.js";
 
 export { getClerkStore, type ClerkStore } from "./store.js";
 export * from "./entities.js";
+// Preset loading, so `--preset` and any embedder share one resolver.
+export { readPreset, presetPath, presetCandidates } from "./presets.js";
 
 // Re-export the server bootstrap so consumers can spin up the emulator
 // without reaching into the internal framework module.
@@ -46,6 +48,10 @@ export interface ClerkSeedConfig {
     password?: string;
     external_id?: string;
     totp_enabled?: boolean;
+    /** Seed the account already banned, so `/v1/users/:id/unban` has something to act on. */
+    banned?: boolean;
+    /** Seed the account already locked, as an admin would via `/v1/users/:id/lock`. */
+    locked?: boolean;
     public_metadata?: Record<string, unknown>;
     private_metadata?: Record<string, unknown>;
     unsafe_metadata?: Record<string, unknown>;
@@ -133,8 +139,8 @@ export function seedFromConfig(store: Store, _baseUrl: string, config: ClerkSeed
         totp_enabled: userCfg.totp_enabled ?? false,
         backup_code_enabled: false,
         two_factor_enabled: userCfg.totp_enabled ?? false,
-        banned: false,
-        locked: false,
+        banned: userCfg.banned ?? false,
+        locked: userCfg.locked ?? false,
         public_metadata: userCfg.public_metadata ?? {},
         private_metadata: userCfg.private_metadata ?? {},
         unsafe_metadata: userCfg.unsafe_metadata ?? {},

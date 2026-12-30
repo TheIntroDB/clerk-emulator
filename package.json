@@ -23,6 +23,7 @@
   },
   "files": [
     "dist",
+    "presets",
     "NOTICE",
     "CHANGELOG.md"
   ],
