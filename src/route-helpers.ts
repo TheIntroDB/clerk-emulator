@@ -254,3 +254,22 @@ export function findUserByRef(cs: ClerkStore, ref: string): ClerkUser | undefine
 export function findOrgByRef(cs: ClerkStore, ref: string): ClerkOrganization | undefined {
   return cs.organizations.findOneBy("clerk_id", ref) ?? cs.organizations.findOneBy("slug", ref);
 }
+
+// Remove a user and everything hanging off it. Shared by the Backend API
+// `DELETE /v1/users/:id` and the FAPI `DELETE /v1/me` (delete your own account
+// from UserProfile), so both leave the store in the same state.
+export function deleteUserCascade(cs: ClerkStore, userId: string): void {
+  for (const email of cs.emailAddresses.findBy("user_id", userId)) {
+    cs.emailAddresses.delete(email.id);
+  }
+  for (const membership of cs.memberships.findBy("user_id", userId)) {
+    cs.memberships.delete(membership.id);
+    const org = cs.organizations.findOneBy("clerk_id", membership.org_id);
+    if (org) cs.organizations.update(org.id, { members_count: Math.max(0, org.members_count - 1) });
+  }
+  for (const session of cs.sessions.findBy("user_id", userId)) {
+    cs.sessions.delete(session.id);
+  }
+  const user = cs.users.findOneBy("clerk_id", userId);
+  if (user) cs.users.delete(user.id);
+}

@@ -91,6 +91,41 @@ await clerk.setActive({ session: res.createdSessionId });
 
 See [`e2e/`](../e2e) for complete, runnable setups of all three.
 
+## User profile and account pages
+
+`<UserProfile />` works against the emulator: it renders the account page (profile
+form, email addresses, security/sessions) from the seeded user instead of failing on
+missing endpoints. The endpoints behind it are the FAPI `/me` surface:
+
+| Endpoint | Used for |
+|---|---|
+| `GET /v1/me`, `GET /v1/me/<user id>` | the user record the profile renders |
+| `PATCH /v1/me` (via `POST ?_method=PATCH`) | first/last name, `primary_email_address_id` |
+| `DELETE /v1/me` | "Delete account" |
+| `POST /v1/me/email_addresses[/]` | "Add email address" |
+| `POST /v1/me/email_addresses/<id>/prepare_verification` | "send the code" |
+| `POST /v1/me/email_addresses/<id>/attempt_verification` | the code the person typed |
+| `DELETE /v1/me/email_addresses/<id>` | "Remove email" |
+| `GET /v1/me/sessions/active` | the active-devices list on **Security** |
+| `POST /v1/me/sessions/<id>/revoke` | "sign out of this device" |
+
+**Verification code: `424242`.** No email is sent — the emulator accepts that fixed code
+for `email_code` verifications (`EMULATE_EMAIL_CODE` in `src/routes/fapi-request.ts`), the
+same convention Clerk's own test mode uses. `prepare_verification` is optional: a code
+attempt succeeds whether or not it ran first.
+
+State is in-memory like everything else: a name change or a new email address sticks for
+the life of the process, and the seed is back after a restart (or `--preset` re-loaded). The primary address cannot be deleted — promote another address first, which
+is the same rule Clerk enforces and what the component's UI assumes.
+
+Not implemented, and things a developer should not rely on from the profile:
+
+- avatar / image upload (`Upload` in the profile form hits `profile_image`, which is not served)
+- connected accounts (OAuth) — the section lists nothing because the emulator has no external accounts
+- password change and MFA factor management (the Security page shows them; the mutations 404)
+- creating an organization from the profile: the user record reports
+  `create_organization_enabled: false` so the button does not render
+
 ## Backend SDK (server-side)
 
 ```ts

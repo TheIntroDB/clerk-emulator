@@ -148,11 +148,11 @@ how to add metadata to an existing user — is in [Presets](./docs/presets.md).
 | Sessions & tokens | session CRUD, JWT minting, v1/v2 negotiation (`clerk-api-version` / `__clerk_api_version`) |
 | M2M tokens | create, verify, revoke |
 | OAuth 2.0 / OIDC | authorize, token, userinfo, JWKS |
-| Frontend API (FAPI) | sign-in (email or username), MFA (TOTP), sign-up, per-browser and native clients |
+| Frontend API (FAPI) | sign-in (email or username), MFA (TOTP), sign-up, per-browser and native clients, `/v1/me` profile surface (`UserProfile`: name, email addresses with code verification, sessions) |
 | Handshake | `GET /v1/client/handshake` (nonce and token formats), `GET /v1/clients/handshake_payload` |
 | Webhooks | Clerk-shaped resource events, Svix-signed for `whsec_` secrets |
 | Testing tokens | `@clerk/testing` compatible — `POST /v1/testing_tokens`, `__clerk_testing_token` |
-| _Out of scope_ | social sign-in, passkeys, SAML / enterprise SSO, multi-session, billing, profile management |
+| _Out of scope_ | social sign-in, passkeys, SAML / enterprise SSO, multi-session, billing, avatar upload, connected accounts, MFA-factor management |
 
 ## Compatibility
 

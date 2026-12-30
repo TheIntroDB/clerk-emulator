@@ -8,6 +8,7 @@ import {
   parsePagination,
   userResponse,
   readJsonBody,
+  deleteUserCascade,
 } from "../route-helpers.js";
 import { getClerkStore } from "../store.js";
 import { dispatchClerkEvent } from "../webhook-events.js";
@@ -193,18 +194,7 @@ export function userRoutes({ app, store, webhooks, tokenMap }: RouteContext): vo
     const user = cs.users.findOneBy("clerk_id", userId);
     if (!user) return clerkError(c, 404, "RESOURCE_NOT_FOUND", "User not found");
 
-    for (const email of cs.emailAddresses.findBy("user_id", userId)) {
-      cs.emailAddresses.delete(email.id);
-    }
-    for (const membership of cs.memberships.findBy("user_id", userId)) {
-      cs.memberships.delete(membership.id);
-      const org = cs.organizations.findOneBy("clerk_id", membership.org_id);
-      if (org) cs.organizations.update(org.id, { members_count: Math.max(0, org.members_count - 1) });
-    }
-    for (const session of cs.sessions.findBy("user_id", userId)) {
-      cs.sessions.delete(session.id);
-    }
-    cs.users.delete(user.id);
+    deleteUserCascade(cs, userId);
 
     dispatchClerkEvent(webhooks, "user.deleted", { id: userId, deleted: true });
     return c.json(deletedResponse("user", userId));
