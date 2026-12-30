@@ -1,8 +1,8 @@
 import type { Store } from "../framework/index.js";
-import { userResponse, resolvePrimaryOrgClaims } from "../route-helpers.js";
+import { resolvePrimaryOrgClaims } from "../route-helpers.js";
 import { getClerkStore } from "../store.js";
 import { createSessionToken, type SessionTokenVersion } from "./oauth.js";
-import type { ClerkUser, ClerkSession, ClerkOrganizationMembership, ClerkClient } from "../entities.js";
+import type { ClerkUser, ClerkSession, ClerkOrganizationMembership, ClerkClient, ClerkEmailAddress } from "../entities.js";
 import { activeSessionsForClient, reloadClient } from "./fapi-client.js";
 
 // FAPI projection layer: builds the client/session/membership JSON shapes that
@@ -50,6 +50,73 @@ export function userOrgMemberships(store: Store, user: ClerkUser): Record<string
     .filter((m): m is Record<string, unknown> => m !== null);
 }
 
+// FAPI EmailAddressJSON. Same fields as the Backend API one, plus the
+// `matches_sso_connection` flag clerk-js reads, with ms timestamps.
+export function fapiEmailAddressJson(email: ClerkEmailAddress): Record<string, unknown> {
+  return {
+    id: email.email_id,
+    object: "email_address",
+    email_address: email.email_address,
+    reserved: email.reserved,
+    verification: {
+      status: email.verification_status,
+      strategy: email.verification_strategy,
+    },
+    linked_to: [],
+    matches_sso_connection: false,
+    created_at: email.created_at_unix * 1000,
+    updated_at: email.updated_at_unix * 1000,
+  };
+}
+
+// FAPI UserJSON. This is the shape clerk-js turns into a `User` resource: the
+// UserProfile component reads first_name/last_name, email_addresses,
+// primary_email_address_id, has_image and the *_enabled flags straight from it.
+export function fapiUserJson(store: Store, user: ClerkUser, emailAddresses: ClerkEmailAddress[]): Record<string, unknown> {
+  return {
+    id: user.clerk_id,
+    object: "user",
+    username: user.username,
+    first_name: user.first_name,
+    last_name: user.last_name,
+    image_url: user.image_url ?? `https://img.clerk.com/preview?seed=${user.clerk_id}`,
+    profile_image_url: user.profile_image_url ?? `https://img.clerk.com/preview?seed=${user.clerk_id}`,
+    has_image: user.image_url !== null,
+    primary_email_address_id: user.primary_email_address_id,
+    primary_phone_number_id: user.primary_phone_number_id,
+    primary_web3_wallet_id: null,
+    email_addresses: emailAddresses.map(fapiEmailAddressJson),
+    phone_numbers: [],
+    web3_wallets: [],
+    external_accounts: [],
+    saml_accounts: [],
+    passkeys: [],
+    enterprise_accounts: [],
+    organization_memberships: userOrgMemberships(store, user),
+    password_enabled: user.password_enabled,
+    totp_enabled: user.totp_enabled,
+    backup_code_enabled: user.backup_code_enabled,
+    two_factor_enabled: user.two_factor_enabled,
+    banned: user.banned,
+    locked: user.locked,
+    external_id: user.external_id,
+    public_metadata: user.public_metadata,
+    unsafe_metadata: user.unsafe_metadata,
+    // The profile renders "Create organization" / "Delete account" from these.
+    // Organization creation from the profile is not implemented (see
+    // docs/testing.md#user-profile-and-account-pages), so the emulator reports it
+    // as disabled rather than offering a button that cannot work.
+    create_organization_enabled: false,
+    create_organizations_limit: null,
+    delete_self_enabled: true,
+    legal_accepted_at: null,
+    last_sign_in_at: user.last_sign_in_at !== null ? user.last_sign_in_at * 1000 : null,
+    last_active_at: user.last_active_at !== null ? user.last_active_at * 1000 : null,
+    created_at: user.created_at_unix * 1000,
+    updated_at: user.updated_at_unix * 1000,
+  };
+}
+
 // Build a FAPI SessionJSON (with embedded user, org memberships, and a live token).
 export async function buildSessionJson(
   store: Store,
@@ -72,7 +139,7 @@ export async function buildSessionJson(
     lastActiveOrgId = orgClaims.orgId ?? null;
     const jwt = await createSessionToken(store, user, s.clerk_id, baseUrl, orgClaims, tokenVersion);
     lastActiveToken = { object: "token", jwt };
-    userJson = { ...userResponse(user, emails), organization_memberships: userOrgMemberships(store, user) };
+    userJson = fapiUserJson(store, user, emails);
   }
 
   return {

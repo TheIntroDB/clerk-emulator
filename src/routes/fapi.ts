@@ -5,6 +5,8 @@ import { getClerkStore } from "../store.js";
 import { createSessionToken } from "./oauth.js";
 import { buildEnvironmentJson } from "./fapi-environment.js";
 import { fapiResponse, buildSessionJson, fapiMembershipJson } from "./fapi-serializers.js";
+import { EMULATE_EMAIL_CODE, EMULATE_TOTP_CODE, fapiFormError, readFapiBody } from "./fapi-request.js";
+import { fapiMeRoutes } from "./fapi-me.js";
 import { dispatchClerkEvent } from "../webhook-events.js";
 import type { ClerkClient, ClerkUser } from "../entities.js";
 import {
@@ -17,38 +19,8 @@ import {
   type ResolvedClient,
 } from "./fapi-client.js";
 
-// clerk-js posts FAPI bodies as application/x-www-form-urlencoded (with a JSON fallback).
-async function readFapiBody(c: Context<AppEnv>): Promise<Record<string, string>> {
-  const contentType = c.req.header("Content-Type") ?? "";
-  if (contentType.includes("application/json")) {
-    try {
-      const parsed = (await c.req.json()) as Record<string, unknown>;
-      const out: Record<string, string> = {};
-      for (const [k, v] of Object.entries(parsed)) if (typeof v === "string") out[k] = v;
-      return out;
-    } catch {
-      return {};
-    }
-  }
-  try {
-    const raw = await c.req.text();
-    return Object.fromEntries(new URLSearchParams(raw));
-  } catch {
-    return {};
-  }
-}
-
-// FAPI form-validation error envelope (HTTP 422), as clerk-js expects.
-function fapiFormError(c: Context<AppEnv>, code: string, message: string) {
-  return c.json({ errors: [{ code, message, long_message: message }], meta: {} }, 422);
-}
-
 const PASSWORD_INCORRECT = "Password is incorrect. Try again, or use another method.";
 const CODE_INCORRECT = "Incorrect code. Try again.";
-
-// Fixed verification codes for the emulator (mirrors Clerk's test-mode 424242 convention).
-const EMULATE_EMAIL_CODE = "424242";
-const EMULATE_TOTP_CODE = "424242";
 
 type Verification = { status: "verified" | "unverified"; strategy: string } | null;
 
@@ -528,4 +500,7 @@ export function fapiRoutes({ app, store, webhooks, baseUrl }: RouteContext): voi
 
     return respond(c, resolved, { data, total_count: data.length });
   });
+
+  // `/me` endpoints: the profile surface (user, email addresses, sessions).
+  fapiMeRoutes({ app, store, webhooks, baseUrl });
 }
